@@ -1,5 +1,7 @@
 """Publish the View-Master print page at /viewmaster/ from the project's printing/ folder.
 
+The page's example pair comes from the project's scenes/02-cat, a CC0 photograph.
+
     python tools/sync-viewmaster.py                      # from the project's main branch on GitHub
     python tools/sync-viewmaster.py --from ../view-master-reel-maker/printing
 """
@@ -8,6 +10,7 @@ import argparse
 import re
 from pathlib import Path
 from urllib.error import HTTPError
+from urllib.parse import urljoin
 from urllib.request import Request, urlopen
 
 SOURCE = "https://raw.githubusercontent.com/jonaraphael/view-master-reel-maker/main/printing/"
@@ -23,6 +26,11 @@ FILES = PAGES + (
     "proofs/fit-test-film-4x5.pdf",
     "proofs/fit-test-chips.pdf",
 )
+# Published path -> path from printing/, for files that live elsewhere in the project.
+ELSEWHERE = {
+    "example/02-L.png": "../scenes/02-cat/out/02-L.png",
+    "example/02-R.png": "../scenes/02-cat/out/02-R.png",
+}
 # `vmreel reel` writes a copy of the page with a reel's pictures listed in this
 # element, for use beside those pictures. The published page carries none.
 EMPTY_MANIFEST = b'<script id="reel-manifest" type="application/json">null</script>'
@@ -31,11 +39,12 @@ EMBEDDED_PICTURE = re.compile(rb"[A-Za-z0-9+/]{512,}")
 
 def read(source, name):
     """Bytes of one file, or None when the source does not have it."""
+    name = ELSEWHERE.get(name, name)
     if isinstance(source, Path):
         path = source / name
         return path.read_bytes() if path.is_file() else None
     try:
-        with urlopen(Request(source + name, headers={"Cache-Control": "no-cache"}), timeout=45) as response:
+        with urlopen(Request(urljoin(source, name), headers={"Cache-Control": "no-cache"}), timeout=45) as response:
             return response.read()
     except HTTPError as error:
         if error.code == 404:
@@ -50,6 +59,8 @@ def check(name, data):
         raise SystemExit(f"{name} embeds base64 data; nothing published")
     if name.endswith(".webp") and not (data[:4] == b"RIFF" and data[8:12] == b"WEBP"):
         raise SystemExit(f"{name} is not a WebP image; nothing published")
+    if name.endswith(".png") and not data.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise SystemExit(f"{name} is not a PNG image; nothing published")
     if name.endswith(".pdf") and not data.startswith(b"%PDF-"):
         raise SystemExit(f"{name} is not a PDF; nothing published")
 
@@ -59,7 +70,7 @@ if __name__ == "__main__":
     parser.add_argument("--from", dest="source", type=Path, help="a local printing/ folder in place of GitHub")
     source = parser.parse_args().source or SOURCE
 
-    found = {name: read(source, name) for name in FILES}
+    found = {name: read(source, name) for name in FILES + tuple(ELSEWHERE)}
     if found["index.html"] is None:
         # Exit 0: the hourly run stays green while the project has no page there.
         print(f"no index.html at {source}; the published copy stays as it is")

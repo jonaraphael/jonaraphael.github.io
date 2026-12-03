@@ -102,6 +102,8 @@ h1{font:500 clamp(36px,4.4vw,56px)/1 var(--display);letter-spacing:.005em}
 .loader p{color:var(--bench-muted);font-size:14.5px;line-height:1.45}
 .loader.done{border-style:solid;border-color:var(--bench-line);padding:12px 18px}
 .loader .acts{display:flex;gap:6px;align-items:center}
+.loader:not(.done) .acts{flex-direction:column;align-items:stretch}
+.loader .credit{font-size:13.5px;margin-top:2px}
 .num{display:grid;place-items:center;width:32px;height:28px;border-radius:7px;background:var(--ink);color:var(--paper);font:500 15px var(--display)}
 .stage .num{background:var(--bench-ink);color:var(--bench)}
 #status{grid-column:2/-1;color:var(--hot);min-height:0}
@@ -253,7 +255,7 @@ dialog.stereo::backdrop{background:#000}
 @media (max-width:680px){
   .wrap{padding:0 16px}.print-grid,.side,.where,.alt-body{grid-template-columns:1fr}.steps{grid-template-columns:1fr}
   .frames{gap:22px;padding:7px}.frame{box-shadow:0 0 0 6px #0a0806,0 0 0 7px var(--bench-line)}
-  .loader{grid-template-columns:auto 1fr}.loader .acts{grid-column:2}.step{padding:48px 0}.dots{margin-left:0}
+  .loader{grid-template-columns:auto 1fr}.loader .acts{grid-column:2}.loader:not(.done) .acts{flex-direction:row;align-items:center}.step{padding:48px 0}.dots{margin-left:0}
 }
 @media (prefers-reduced-motion:reduce){.spin{transition:none}html{scroll-behavior:auto}}
 @media print{
@@ -313,9 +315,11 @@ dialog.stereo::backdrop{background:#000}
           <div>
             <h2 id="loader-title">Load your pictures</h2>
             <p id="loader-text">Drop seven stereo pairs, or the whole reel folder, anywhere on this page. Name them <code>01-L.png</code> through <code>07-R.png</code>. They stay on this device.</p>
+            <p class="credit" id="credit" hidden>Scene 1 is the example: <a href="https://commons.wikimedia.org/wiki/File:Cat_Queen_of_Horniman_Circle_in_Mumbai..JPG">Cat Queen of Horniman Circle in Mumbai</a> by Rudolph.A.furtado, CC0, turned into a pair by the <a href="https://github.com/jonaraphael/view-master-reel-maker#example">reel maker</a>. Open 3D preview to see its depth.</p>
           </div>
           <div class="acts">
             <button class="btn primary" id="choose">Choose pictures…</button>
+            <button class="btn quiet small" id="example">See an example</button>
             <button class="btn quiet small" id="clear" hidden>Clear</button>
           </div>
           <p id="status" class="small" role="status" aria-live="polite"></p>
@@ -865,6 +869,8 @@ function renderLoader() {
   $('choose').textContent = done ? 'Add or replace…' : 'Choose pictures…';
   $('choose').className = 'btn ' + (done ? 'small' : 'primary');
   $('clear').hidden = !done;
+  $('example').hidden = done;
+  $('credit').hidden = !isExample(reel);
   $('title').value = reel.title; $('subtitle').value = reel.subtitle;
   $('title').placeholder = isProof(reel) ? 'Fit test' : 'Summer 2026';
 }
@@ -974,6 +980,27 @@ function applyReport(reel, rows) {  // reel.json, as written by `vmreel reel`
     if (!scene.caption && (row.title || row.scene)) scene.caption = row.title || humanize(row.scene);
   }
 }
+// One finished pair from the project's example scene, scenes/02-cat. It sits in
+// example/ beside the published page and in the scene's own folder in a checkout.
+const EXAMPLE = {caption: 'Garden Cat', folders: ['example/', '../scenes/02-cat/out/'], L: '02-L.png', R: '02-R.png'};
+const isExample = reel => reel.scenes.some(scene => EYES.some(eye => scene[eye] && scene[eye].example));
+async function loadExample() {
+  const reel = reelNow(), scene = reel.scenes[0], home = (manifest && manifest.home) || '';
+  $('example').disabled = true;
+  say('Loading the example…');
+  let pair = null;
+  for (const folder of EXAMPLE.folders) {
+    try {
+      pair = await Promise.all(EYES.map(eye => probe(home + folder + EXAMPLE[eye], `${EXAMPLE.caption}, ${eye === 'L' ? 'left' : 'right'} eye`)));
+      break;
+    } catch {}
+  }
+  $('example').disabled = false;
+  if (!pair) return say(`The example pair is not beside this page. It loads at ${SITE}.`);
+  EYES.forEach((eye, i) => { release(scene[eye]); scene[eye] = Object.assign(pair[i], {example: true}); });
+  if (!scene.caption) scene.caption = EXAMPLE.caption;
+  say(); goTo(0); renderAll();
+}
 let target = null;
 function pick(slot) { target = slot || null; $('files').value = ''; $('files').click(); }
 async function take(files, folder, slot) {
@@ -1079,6 +1106,7 @@ $('wiggle').onclick = () => {
   if (on) wiggler = setInterval(() => { frames.dataset.show = frames.dataset.show === 'L' ? 'R' : 'L'; }, 170);
 };
 $('choose').onclick = () => pick();
+$('example').onclick = loadExample;
 $('clear').onclick = () => {
   const i = state.active;
   for (const scene of state.reels[i].scenes) for (const eye of EYES) release(scene[eye]);
