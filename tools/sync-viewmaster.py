@@ -1,6 +1,7 @@
 """Publish the View-Master print page at /viewmaster/ from the project's printing/ folder.
 
 The page's example pair comes from the project's scenes/02-cat, a CC0 photograph.
+The framing page at /viewmaster/framing/ comes from the project's framing/ folder.
 
     python tools/sync-viewmaster.py                      # from the project's main branch on GitHub
     python tools/sync-viewmaster.py --from ../view-master-reel-maker/printing
@@ -30,11 +31,18 @@ FILES = PAGES + (
 ELSEWHERE = {
     "example/02-L.png": "../scenes/02-cat/out/02-L.png",
     "example/02-R.png": "../scenes/02-cat/out/02-R.png",
+    "framing/index.html": "../framing/index.html",
 }
+FRAMING = "framing/index.html"
 # `vmreel reel` writes a copy of the page with a reel's pictures listed in this
 # element, for use beside those pictures. The published page carries none.
 EMPTY_MANIFEST = b'<script id="reel-manifest" type="application/json">null</script>'
 EMBEDDED_PICTURE = re.compile(rb"[A-Za-z0-9+/]{512,}")
+# `vmreel frame` serves the framing page with this element set to true, which
+# makes the page talk to that tool. Published, it stays null: the page keeps
+# the photographs in the browser, and its own policy allows no network request.
+NO_TOOL = b'<script id="frame-host" type="application/json">null</script>'
+NO_NETWORK = re.compile(rb"""<meta http-equiv="Content-Security-Policy" content="(default-src 'none';[^"]*)">""")
 
 
 def read(source, name):
@@ -55,7 +63,11 @@ def read(source, name):
 def check(name, data):
     if name == "index.html" and EMPTY_MANIFEST not in data:
         raise SystemExit("index.html has a filled or missing reel manifest; nothing published")
-    if name in PAGES and EMBEDDED_PICTURE.search(data):
+    if name == FRAMING and NO_TOOL not in data:
+        raise SystemExit(f"{name} is set to talk to a framing tool, or has lost that setting; nothing published")
+    if name == FRAMING and (not (policy := NO_NETWORK.search(data)) or b"connect-src" in policy[1] or b"http" in policy[1]):
+        raise SystemExit(f"{name} has no content policy that forbids network requests; nothing published")
+    if name in PAGES + (FRAMING,) and EMBEDDED_PICTURE.search(data):
         raise SystemExit(f"{name} embeds base64 data; nothing published")
     if name.endswith(".webp") and not (data[:4] == b"RIFF" and data[8:12] == b"WEBP"):
         raise SystemExit(f"{name} is not a WebP image; nothing published")

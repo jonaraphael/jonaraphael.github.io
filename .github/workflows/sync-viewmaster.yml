@@ -38,7 +38,7 @@ jobs:
 
           # A token-authored push may need an explicit Pages build. Checking
           # the live files also recovers a missed publish on the next run.
-          for page in viewmaster/index.html viewmaster/print-resolution.html; do
+          for page in viewmaster/index.html viewmaster/print-resolution.html viewmaster/framing/index.html; do
             if ! curl --fail --silent --show-error --retry 2 --max-time 30 \
               "https://jonaraphael.com/$page" -o "$RUNNER_TEMP/live.html" ||
               ! cmp --silent "$page" "$RUNNER_TEMP/live.html"; then
