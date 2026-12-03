@@ -24,6 +24,7 @@
 
 - The native Pages path is the case-sensitive repo name. For a different slug, serve a directory in this homepage deployment. Never rename or duplicate an existing repo to get a slug. Use a redirect only when the owner asks for a short link.
 - `/owl/` serves the Offline Wandering Library landing page and builder. Edit the originals in `offline-wandering-library`. The homepage's `Sync OWL pages` workflow checks the published HTML every 15 minutes and supports manual dispatch. Downloads and scripts come from the project's existing deployment.
+- `/viewmaster/` serves the View-Master reel print page, its toner-dot comparison, and the fit-test PDFs. Edit the originals in `printing/` of `view-master-reel-maker`. `tools/sync-viewmaster.py` copies them into `viewmaster/`; the `Sync View-Master pages` workflow runs it hourly against that repo's `main` and supports manual dispatch. `--from <folder>` copies from a local checkout. The script publishes nothing when `index.html` has a reel loaded into its manifest or a page embeds base64 data, and a file the source lacks keeps its published copy.
 - `/backby` serves `backby.html`, which redirects browsers to `https://backby.date/`.
 - `/cerulean` serves `cerulean.html`, which redirects browsers to `https://cerulean.org/`.
 - `/csv` serves `csv.html`, which redirects browsers to the Visual Studio Marketplace listing for `ReprEng.csv`.

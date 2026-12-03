@@ -1,0 +1,48 @@
+name: Sync View-Master pages
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: sync-viewmaster
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python tools/sync-viewmaster.py
+      - name: Publish updated pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add -- viewmaster
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Refresh published View-Master pages"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
+
+          # A token-authored push may need an explicit Pages build. Checking
+          # the live files also recovers a missed publish on the next run.
+          for page in viewmaster/index.html viewmaster/print-resolution.html; do
+            if ! curl --fail --silent --show-error --retry 2 --max-time 30 \
+              "https://jonaraphael.com/$page" -o "$RUNNER_TEMP/live.html" ||
+              ! cmp --silent "$page" "$RUNNER_TEMP/live.html"; then
+              gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+              break
+            fi
+          done
