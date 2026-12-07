@@ -9,6 +9,11 @@
     <link rel="canonical" href="https://jonaraphael.com/globalwatch/">
     <link rel="alternate" type="application/atom+xml" title="Global * Watch updates" href="/global-gw-watch/feed.xml">
     <title>Global * Watch</title>
+    <script>
+      if (location.hostname === 'jonaraphael.com' && location.pathname.startsWith('/global-gw-watch/')) {
+        location.replace('/globalwatch/' + location.search + location.hash);
+      }
+    </script>
     <script type="module" crossorigin src="/global-gw-watch/assets/app.js"></script>
     <link rel="stylesheet" crossorigin href="/global-gw-watch/assets/app.css">
   </head>
